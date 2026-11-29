@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CausalSurv — Causal Survival, IPTW Confounding, Bayesian Adaptive Trials &amp; P-Curve Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32">
+            <polyline points="5,8 12,8 12,15 20,15 20,21 31,21" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linejoin="round"/>
+            <polyline points="5,8 10,8 10,19 18,19 18,28 31,28" fill="none" stroke="#f43f5e" stroke-width="2.2" stroke-dasharray="3 2" stroke-linejoin="round"/>
+            <circle cx="20" cy="15" r="3" fill="#f59e0b"/>
+          </svg>
+        </div>
+        <div>
+          <h1>CausalSurv <span class="badge">v1.0 Biostatistics</span></h1>
+          <p class="subtitle" data-i18n="subtitle">Exact Kaplan-Meier / Cox PH, IPTW Causal Confounding Auditor, Bayesian Adaptive Trials &amp; P-Curve Forensics</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="download-sample-csv-btn" class="btn btn-ghost btn-xs" data-i18n="dlSampleCsv">⬇ Sample CSV</button>
+        <button id="export-report-btn" class="btn btn-secondary" data-i18n="exportReport">📄 Biostat Report</button>
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button id="lang-tr" class="lang-btn active">TR</button>
+          <button id="lang-en" class="lang-btn">EN</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- COHORT CONTROL DECK -->
+    <section class="card control-deck">
+      <div class="control-grid">
+        <div class="field">
+          <label for="preset-select" data-i18n="presetLabel">Clinical Study Cohort</label>
+          <select id="preset-select"></select>
+        </div>
+
+        <div class="field">
+          <label data-i18n="tauLabel">RMST Horizon τ (Months)</label>
+          <div class="inline-row">
+            <input id="tau-slider" type="range" min="10" max="40" step="1" value="30" />
+            <strong id="tau-val" class="mono" style="min-width:52px;">Auto</strong>
+          </div>
+        </div>
+
+        <div class="field">
+          <label data-i18n="uploadLabel">Upload Clinical Survival CSV</label>
+          <div class="inline-row">
+            <button id="upload-csv-btn" class="btn btn-primary" data-i18n="uploadCsv">📁 Upload Patient CSV</button>
+            <input id="csv-file-input" type="file" accept=".csv,.txt" class="hidden" />
+            <span id="cohort-status" class="mono-pill">Ready</span>
+          </div>
+        </div>
+      </div>
+      <p id="cohort-desc" class="muted" style="margin-top:8px;"></p>
+    </section>
+
+    <!-- KPI STRIP -->
+    <section class="kpi-strip">
+      <div class="kpi-card">
+        <span class="kpi-label" data-i18n="kpiCohort">Patients &amp; Events</span>
+        <strong id="kpi-n" class="kpi-val">—</strong>
+        <span id="kpi-events" class="kpi-sub">—</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label" data-i18n="kpiNaive">Unadjusted (Naive) HR</span>
+        <strong id="kpi-naive-hr" class="kpi-val">—</strong>
+        <span id="kpi-naive-p" class="kpi-sub">—</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label" data-i18n="kpiCausal">Causal IPTW HR</span>
+        <strong id="kpi-iptw-hr" class="kpi-val">—</strong>
+        <span id="kpi-iptw-p" class="kpi-sub">—</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label" data-i18n="kpiEvalue">VanderWeele E-Value</span>
+        <strong id="kpi-evalue" class="kpi-val">—</strong>
+        <span id="kpi-smd" class="kpi-sub">—</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label" data-i18n="kpiCox">Multivariable Cox C-Index</span>
+        <strong id="kpi-cindex" class="kpi-val">—</strong>
+        <span id="kpi-rmst" class="kpi-sub">—</span>
+      </div>
+    </section>
+
+    <!-- TABS -->
+    <nav class="tab-bar" role="tablist">
+      <button class="tab-btn active" data-tab="survival" data-i18n="tabSurvival">1. Survival Curves &amp; Cox Forest Plot</button>
+      <button class="tab-btn" data-tab="causal" data-i18n="tabCausal">2. Causal IPTW Auditor &amp; Love Plot</button>
+      <button class="tab-btn" data-tab="adaptive" data-i18n="tabAdaptive">3. Bayesian Adaptive Clinical Trial</button>
+      <button class="tab-btn" data-tab="forensics" data-i18n="tabForensics">4. FDR, P-Curve &amp; Power Forensics</button>
+    </nav>
+
+    <!-- TAB 1: SURVIVAL & COX FOREST PLOT -->
+    <main id="tab-survival" class="tab-panel active">
+      <div id="paradox-alert" class="alert-banner hidden"></div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2 data-i18n="kmTitle">Kaplan-Meier Survival Curves (95% Greenwood CI)</h2>
+              <p class="muted" data-i18n="kmSub">Switch between Naive vs. IPTW Causal-Weighted curves to watch confounding bias vanish in real time.</p>
+            </div>
+            <div class="inline-row">
+              <div class="seg-toggle">
+                <button id="km-mode-naive" class="seg-btn active">Naive KM</button>
+                <button id="km-mode-iptw" class="seg-btn">IPTW Causal KM</button>
+              </div>
+              <button class="btn btn-ghost btn-xs png-btn" data-canvas="km-canvas" data-name="causalsurv_kaplan_meier">📷 PNG</button>
+            </div>
+          </div>
+          <canvas id="km-canvas" width="660" height="360"></canvas>
+          <div id="km-metrics-bar" class="metrics-strip"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2 data-i18n="forestTitle">Multivariable Cox Proportional Hazards Forest Plot</h2>
+              <p class="muted" data-i18n="forestSub">Exact Newton-Raphson partial likelihood estimates adjusted for age, stage, biomarker &amp; comorbidity (HR &lt; 1 = protective).</p>
+            </div>
+            <button class="btn btn-ghost btn-xs png-btn" data-canvas="forest-canvas" data-name="causalsurv_cox_forest">📷 PNG</button>
+          </div>
+          <canvas id="forest-canvas" width="620" height="250"></canvas>
+
+          <div class="table-wrap" style="margin-top:10px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Covariate</th>
+                  <th>HR</th>
+                  <th>95% CI</th>
+                  <th>z-stat</th>
+                  <th>p-value</th>
+                </tr>
+              </thead>
+              <tbody id="cox-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 2: CAUSAL IPTW AUDITOR -->
+    <section id="tab-causal" class="tab-panel">
+      <div id="causal-summary-box" class="causal-banner"></div>
+
+      <div class="two-col" style="margin-top:14px;">
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2 data-i18n="loveTitle">Covariate Balance Love Plot (SMD Before vs. After IPTW)</h2>
+              <p class="muted" data-i18n="loveSub">Red circles = Unadjusted imbalance; Emerald diamonds = After stabilized IPTW weighting. Dashed line = SMD 0.10 gold standard.</p>
+            </div>
+            <button class="btn btn-ghost btn-xs png-btn" data-canvas="love-canvas" data-name="causalsurv_love_plot">📷 PNG</button>
+          </div>
+          <canvas id="love-canvas" width="640" height="300"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <div>
+              <h2 data-i18n="overlapTitle">Propensity Score Overlap e(X) = P(Treatment | X)</h2>
+              <p class="muted" data-i18n="overlapSub">Checks the causal Positivity assumption across Treated (cyan) vs. Control (amber) patient distributions.</p>
+            </div>
+            <button class="btn btn-ghost btn-xs png-btn" data-canvas="overlap-canvas" data-name="causalsurv_propensity_overlap">📷 PNG</button>
+          </div>
+          <canvas id="overlap-canvas" width="640" height="300"></canvas>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px;">
+        <h3 data-i18n="balTableTitle">Pre- vs. Post-IPTW Covariate Balance Table</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Covariate</th>
+                <th>Treated (Raw)</th>
+                <th>Control (Raw)</th>
+                <th>SMD Before</th>
+                <th>Treated (IPTW)</th>
+                <th>Control (IPTW)</th>
+                <th>SMD After</th>
+              </tr>
+            </thead>
+            <tbody id="balance-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BAYESIAN ADAPTIVE CLINICAL TRIAL -->
+    <section id="tab-adaptive" class="tab-panel">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2 data-i18n="adpTitle">Bayesian Thompson-Sampling Adaptive Trial &amp; O'Brien-Fleming Arena</h2>
+            <p class="muted" data-i18n="adpSub">Compares adaptive allocation &amp; interim stopping vs. rigid 1:1 RCTs via live Monte Carlo operating characteristics (Power, Type-I α, Patients Spared).</p>
+          </div>
+        </div>
+
+        <div class="adp-controls">
+          <div class="field">
+            <label for="adp-p0">Control Rate p₀</label>
+            <input id="adp-p0" type="number" min="0.05" max="0.90" step="0.02" value="0.32" />
+          </div>
+          <div class="field">
+            <label for="adp-p1">Treatment Rate p₁</label>
+            <input id="adp-p1" type="number" min="0.05" max="0.95" step="0.02" value="0.52" />
+          </div>
+          <div class="field">
+            <label for="adp-nmax">Max Sample Size N</label>
+            <input id="adp-nmax" type="number" min="60" max="800" step="20" value="240" />
+          </div>
+          <div class="field">
+            <label for="adp-looks">Interim Looks K</label>
+            <input id="adp-looks" type="number" min="2" max="8" step="1" value="5" />
+          </div>
+          <div class="field">
+            <label for="adp-mode">Randomization</label>
+            <select id="adp-mode">
+              <option value="bayesian_rar">Bayesian Thompson Adaptive (RAR)</option>
+              <option value="fixed_1to1">Classical Fixed 1:1 Group-Seq</option>
+            </select>
+          </div>
+          <div class="field" style="justify-content:flex-end;">
+            <button id="run-adp-btn" class="btn btn-primary" data-i18n="runAdpBtn">⚡ Run 250-Trial MC</button>
+          </div>
+        </div>
+
+        <div id="adp-kpis" class="adp-kpi-row"></div>
+
+        <div class="two-col" style="margin-top:14px;">
+          <div>
+            <div class="section-head">
+              <h3 data-i18n="obfTitle">O'Brien-Fleming Z-Boundary &amp; Interim Trajectory</h3>
+              <button class="btn btn-ghost btn-xs png-btn" data-canvas="obf-canvas" data-name="causalsurv_obf_trajectory">📷 PNG</button>
+            </div>
+            <canvas id="obf-canvas" width="640" height="300"></canvas>
+          </div>
+          <div>
+            <div class="section-head">
+              <h3 data-i18n="postTitle">Final Exact Beta Posterior Densities</h3>
+              <button class="btn btn-ghost btn-xs png-btn" data-canvas="post-canvas" data-name="causalsurv_beta_posteriors">📷 PNG</button>
+            </div>
+            <canvas id="post-canvas" width="640" height="300"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: FDR, P-CURVE & SCHOENFELD POWER FORENSICS -->
+    <section id="tab-forensics" class="tab-panel">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2 data-i18n="forTitle">Multiplicity (BH-FDR / Holm), Simonsohn P-Curve &amp; Optional-Stopping Auditor</h2>
+            <p class="muted" data-i18n="forSub">Distinguish genuine clinical biomarker discoveries from P-hacking / selective reporting and size your next survival trial with Schoenfeld's exact formula.</p>
+          </div>
+          <div class="inline-row">
+            <select id="panel-select" style="width:auto;"></select>
+            <button id="run-for-btn" class="btn btn-primary btn-xs" data-i18n="runForBtn">🔍 Audit Panel</button>
+          </div>
+        </div>
+
+        <div id="pcurve-verdict" class="verdict-banner"></div>
+
+        <div class="two-col" style="margin-top:14px;">
+          <div>
+            <div class="section-head">
+              <h3 data-i18n="pcurveTitle">Simonsohn P-Curve Distribution (p &lt; 0.05)</h3>
+              <button class="btn btn-ghost btn-xs png-btn" data-canvas="pcurve-canvas" data-name="causalsurv_p_curve">📷 PNG</button>
+            </div>
+            <canvas id="pcurve-canvas" width="640" height="270"></canvas>
+          </div>
+          <div>
+            <div class="section-head">
+              <h3 data-i18n="peekTitle">Optional-Stopping False-Positive Inflation (Under H₀)</h3>
+              <button class="btn btn-ghost btn-xs png-btn" data-canvas="peek-canvas" data-name="causalsurv_optional_stopping">📷 PNG</button>
+            </div>
+            <canvas id="peek-canvas" width="640" height="270"></canvas>
+          </div>
+        </div>
+
+        <div class="two-col" style="margin-top:16px;">
+          <div>
+            <h3 data-i18n="fdrTableTitle">Benjamini-Hochberg FDR vs. Holm vs. Bonferroni</h3>
+            <div class="table-wrap" style="max-height:280px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Biomarker / Study</th>
+                    <th>Raw p</th>
+                    <th>BH-FDR q</th>
+                    <th>Holm p</th>
+                    <th>Bonf p</th>
+                    <th>FDR Call</th>
+                  </tr>
+                </thead>
+                <tbody id="fdr-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3 data-i18n="powerTableTitle">Schoenfeld Survival Trial Sample-Size Table (80% Power, α=0.05)</h3>
+            <div class="table-wrap" style="max-height:280px;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Target HR</th>
+                    <th>Required Events (D)</th>
+                    <th>Total Patients (60% Event Rate)</th>
+                  </tr>
+                </thead>
+                <tbody id="power-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>CausalSurv v1.0 • Pure-Python Survival Analysis, IPTW Causal Inference, Bayesian Adaptive Trials &amp; P-Curve Forensics</span>
+      <span>Built by <a href="https://github.com/emiresti/causalsurv" target="_blank" rel="noopener">Muhammed Emir Esti</a> — Molecular Biology, Bioinformatics &amp; Biostatistics</span>
+    </footer>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

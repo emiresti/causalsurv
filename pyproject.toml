@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "causalsurv"
+version = "1.0.0"
+description = "Causal Survival Biostatistics Studio: Exact Kaplan-Meier / Cox PH / RMST, IPTW Propensity Causal Auditor (Love Plot & E-Value), Bayesian Adaptive Clinical Trials & P-Curve Forensics"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Muhammed Emir Esti", email = "muhammedemiresti3@gmail.com" }]
+keywords = [
+    "biostatistics",
+    "survival-analysis",
+    "kaplan-meier",
+    "cox-regression",
+    "causal-inference",
+    "iptw",
+    "clinical-trials",
+    "bayesian-adaptive",
+    "p-curve",
+    "pyodide",
+    "python",
+]
+dependencies = []
+
+[project.scripts]
+causalsurv = "causalsurv.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
