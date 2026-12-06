@@ -37,6 +37,15 @@ class TestStatisticalSpecialFunctions(unittest.TestCase):
         self.assertAlmostEqual(e_pt2, 3.41, places=2)
         self.assertEqual(e_ci2, 1.0)
 
+    def test_vanderweele_e_value_null_and_monotonicity(self) -> None:
+        e_null, e_ci_null = vanderweele_e_value(1.0, 0.8, 1.25)
+        self.assertEqual(e_null, 1.0)
+        self.assertEqual(e_ci_null, 1.0)
+        e_mod, _ = vanderweele_e_value(1.5, 1.1, 2.0)
+        e_strong, _ = vanderweele_e_value(3.0, 2.0, 4.5)
+        self.assertGreater(e_strong, e_mod)
+        self.assertGreater(e_mod, 1.0)
+
 
 class TestSurvivalAndCausalEngine(unittest.TestCase):
     def test_exact_textbook_kaplan_meier(self) -> None:
@@ -79,6 +88,41 @@ class TestSurvivalAndCausalEngine(unittest.TestCase):
         self.assertEqual(len(recs), 20)
         self.assertIn("20", name)
 
+    def test_invalid_csv_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            parse_survival_csv("col_a,col_b\n1,2\n")
+
+    def test_all_clinical_presets_invariants_and_ci_bounds(self) -> None:
+        for pid, preset in CLINICAL_PRESETS.items():
+            surv = run_survival_analysis(preset.records, dataset_name=preset.name)
+            causal = run_causal_iptw_audit(preset.records, dataset_name=preset.name)
+            # Survival curves must be monotonically non-increasing and bounded in [0, 1]
+            for km in (surv.km_treat, surv.km_control):
+                vals = [pt.survival for pt in km.points]
+                self.assertTrue(all(vals[i] >= vals[i + 1] - 1e-9 for i in range(len(vals) - 1)), pid)
+                for pt in km.points:
+                    self.assertGreaterEqual(pt.ci_lower, 0.0, pid)
+                    self.assertLessEqual(pt.ci_upper, 1.0, pid)
+                    self.assertLessEqual(pt.ci_lower, pt.survival + 1e-6, pid)
+                    self.assertGreaterEqual(pt.ci_upper, pt.survival - 1e-6, pid)
+            self.assertGreater(causal.effective_sample_size_treat, 5.0, pid)
+            self.assertGreater(causal.effective_sample_size_ctrl, 5.0, pid)
+            self.assertGreaterEqual(causal.e_value_point, 1.0, pid)
+            self.assertGreater(surv.cox_multivariable.concordance_index, 0.50, pid)
+
+    def test_crossing_hazards_rmst_positive_benefit(self) -> None:
+        p = CLINICAL_PRESETS["checkpoint_crossing"]
+        surv = run_survival_analysis(p.records, dataset_name=p.name)
+        self.assertGreater(surv.rmst.rmst_treat, surv.rmst.rmst_control)
+        self.assertGreater(surv.rmst.diff_months, 0.0)
+        self.assertLess(surv.rmst.p_value, 0.01)
+
+    def test_balanced_cardio_rct_no_false_simpsons_paradox(self) -> None:
+        p = CLINICAL_PRESETS["cardio_rct"]
+        causal = run_causal_iptw_audit(p.records, dataset_name=p.name)
+        self.assertFalse(causal.simpson_paradox_detected)
+        self.assertLess(causal.max_smd_after, 0.15)
+
 
 class TestAdaptiveTrialAndForensics(unittest.TestCase):
     def test_bayesian_adaptive_trial_saves_sample_size_and_patients(self) -> None:
@@ -103,6 +147,18 @@ class TestAdaptiveTrialAndForensics(unittest.TestCase):
         self.assertTrue(all(qs[i] <= qs[i + 1] + 1e-12 for i in range(len(qs) - 1)))
         # Optional stopping must inflate FPR monotonically
         self.assertGreater(gen.optional_stopping[-1].empirical_fpr_pct, gen.optional_stopping[0].empirical_fpr_pct)
+
+    def test_multiplicity_ordering_raw_bh_holm_bonferroni_and_power(self) -> None:
+        gen = run_forensics_audit(panel_id="genuine_oncology")
+        for r in gen.rows:
+            self.assertLessEqual(r.raw_p, r.bh_fdr_q + 1e-12)
+            self.assertLessEqual(r.bh_fdr_q, r.holm_p + 1e-12)
+            self.assertLessEqual(r.holm_p, r.bonferroni_p + 1e-12)
+            self.assertLessEqual(r.bonferroni_p, 1.0 + 1e-12)
+        # Schoenfeld required events must increase sharply as HR approaches 1.0
+        self.assertGreaterEqual(len(gen.power_curve), 4)
+        self.assertGreater(gen.power_curve[-1].events_required, gen.power_curve[0].events_required)
+        self.assertGreater(gen.power_curve[-1].total_patients_required, gen.power_curve[0].total_patients_required)
 
 
 class TestAPIAndCLI(unittest.TestCase):

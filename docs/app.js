@@ -381,7 +381,7 @@ function drawForestPlot() {
   const ctx = canvas.getContext("2d");
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
-  const pad = { l: 195, r: 105, t: 26, b: 34 };
+  const pad = { l: 186, r: 132, t: 26, b: 34 };
   const pw = W - pad.l - pad.r;
   const minLog = Math.log(0.20), maxLog = Math.log(6.0);
   const xOf = (hr) => pad.l + ((Math.log(Math.max(0.20, Math.min(6.0, hr))) - minLog) / (maxLog - minLog)) * pw;
@@ -413,7 +413,7 @@ function drawForestPlot() {
     ctx.closePath(); ctx.fill();
 
     ctx.fillStyle = "#e2e8f0"; ctx.font = "10.5px monospace";
-    ctx.fillText(`${c.hazard_ratio.toFixed(2)} (${c.ci_lower}-${c.ci_upper})`, W - pad.r + 6, cy + 4);
+    ctx.fillText(`${c.hazard_ratio.toFixed(2)} (${c.ci_lower.toFixed(2)}–${c.ci_upper.toFixed(2)})`, W - pad.r + 8, cy + 4);
   });
 
   ctx.fillStyle = "#93a7ca"; ctx.font = "10px monospace";

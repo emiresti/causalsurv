@@ -1,10 +1,16 @@
 # CausalSurv
 
-[![Live Demo](https://img.shields.io/badge/▶_Live_Demo-emiresti.github.io/causalsurv-f59e0b?style=for-the-badge&labelColor=0b1022)](https://emiresti.github.io/causalsurv/) [![CI](https://github.com/emiresti/causalsurv/actions/workflows/ci.yml/badge.svg)](https://github.com/emiresti/causalsurv/actions/workflows/ci.yml)
+[![Live Demo](https://img.shields.io/badge/▶_Live_Demo-emiresti.github.io/causalsurv-f59e0b?style=for-the-badge&labelColor=0b1022)](https://emiresti.github.io/causalsurv/) [![CI](https://github.com/emiresti/causalsurv/actions/workflows/ci.yml/badge.svg)](https://github.com/emiresti/causalsurv/actions/workflows/ci.yml) [![Tests](https://img.shields.io/badge/unit%20tests-14%2F14%20passing-10b981.svg)](tests/test_causalsurv.py)
 
 **Causal Survival Biostatistics Studio: Exact Kaplan-Meier / Cox PH / RMST, Propensity-Score IPTW Confounding Auditor (Love Plot & E-Value), Bayesian Adaptive Clinical Trials & Simonsohn P-Curve Forensics**
 
 > Unites the 4 pillars of modern clinical biostatistics in one zero-dependency Python package & interactive WebAssembly (Pyodide) laboratory—no R, no `lifelines`, no `scipy` install required.
+
+<p align="center">
+  <a href="https://emiresti.github.io/causalsurv/">
+    <img src="docs/preview.png" alt="CausalSurv Live Biostatistics Studio — Simpson's Paradox IPTW Reversal, Kaplan-Meier 95% CI & Cox Forest Plot" width="100%" />
+  </a>
+</p>
 
 ---
 
